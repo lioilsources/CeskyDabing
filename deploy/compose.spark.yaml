@@ -40,10 +40,11 @@ services:
     image: dabing/asr:latest
     build: {context: ../workers, dockerfile: asr/Dockerfile}
     ports: ["8105:8105"]
+    # HF_TOKEN comes from the repo-root .env on SPARK (never rsynced, never committed).
+    env_file: [{path: ../.env, required: false}]
     environment:
       ASR_MODEL: large-v3
       ASR_IDLE_UNLOAD_S: "600"
       ASR_ROOTS: "${DUB_ROOT:-/mnt/dabing}:/scratch"
-      HF_TOKEN: "${HF_TOKEN:-}"
 
   # M1: tts (:8106); 8102–8104 are taken on SPARK.

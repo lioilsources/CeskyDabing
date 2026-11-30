@@ -7,13 +7,15 @@
 # Output: workers/smoke/results.md (+ results.jsonl); the last line is JSON metrics.
 set -uo pipefail
 cd "$(dirname "$0")"
+# HF_TOKEN for gated pyannote models lives in the repo-root .env on SPARK.
+if [[ -f ../../.env ]]; then set -a; . ../../.env; set +a; fi
 MODELS=${MODELS:-"whisperx pyannote moss xtts demucs"}
 MODELS_DIR=${MODELS_DIR:-$(cd .. && cd .. && pwd)/models}
 mkdir -p "$MODELS_DIR"
 : > results.jsonl
 
 run() { # run <model> <image>
-  docker run --rm --gpus all -e SMOKE_LOAD="${SMOKE_LOAD:-0}" -e HF_TOKEN="${HF_TOKEN:-}" \
+  docker run --rm --gpus all --user "$(id -u):$(id -g)" -e HOME=/tmp -e SMOKE_LOAD="${SMOKE_LOAD:-0}" -e HF_TOKEN="${HF_TOKEN:-}" \
     -v "$MODELS_DIR:/models" -v "$PWD/smoke.py:/smoke.py:ro" "$2" python3 /smoke.py "$1" 2>"logs/$1.err" | tail -1
 }
 mkdir -p logs
