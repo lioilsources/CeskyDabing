@@ -30,6 +30,9 @@ install: build
 	install -m 755 bin/dub /usr/local/bin/dub
 
 # Copy the repo to SPARK (images are built by a broker job, not here).
+# models/ and scratch/ are created as the user first: if Docker creates the
+# bind-mount source, it is owned by root and the workers cannot write to it.
 deploy-spark:
+	ssh spark 'mkdir -p deploy/CeskyDabing/models deploy/CeskyDabing/scratch'
 	rsync -az --delete --exclude .git --exclude bin --exclude run --exclude models --exclude scratch \
 		--exclude '__pycache__' --exclude .venv --exclude .env ./ spark:deploy/CeskyDabing/

@@ -28,7 +28,9 @@ Porty 8102–8104 jsou na SPARKu obsazené jinými službami.
 ```
 
 `dabing-asr` bude stejný, jen se službou `asr` a portem 8105. Potřebuje `HF_TOKEN`
-v `.env` na SPARKu (podmínky `pyannote/speaker-diarization-3.1` a `pyannote/wespeaker-voxceleb-resnet34-LM` odsouhlasené na Hugging Face).
+v `~/deploy/CeskyDabing/.env` na SPARKu (čte ho compose i smoke test, `deploy-spark` ho nepřepisuje)
+a odsouhlasené podmínky `pyannote/speaker-diarization-3.1`, `pyannote/segmentation-3.0`
+a `pyannote/speaker-diarization-community-1` na Hugging Face.
 
 K tomu v AiStacku:
 - projekt `dabing` se stropem priority (návrh 30),

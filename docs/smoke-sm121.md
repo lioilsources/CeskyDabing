@@ -7,7 +7,7 @@
 |---|---|---|---|---|
 | demucs | ✅ | 2.10.0+cu130 | sm_121 | váhy htdemucs_ft stažené a načtené na GPU (57 s) |
 | whisperx | ❌ | 2.10.0+cu130 | sm_121 | import projde, ale CTranslate2 4.9.1 (aarch64 wheel z PyPI) nevidí CUDA → Whisper jen na CPU |
-| pyannote | ❌ | 2.10.0+cu130 | sm_121 | import projde; váhy nestažené, chybí `HF_TOKEN` (GatedRepoError 401) |
+| pyannote | ✅ | 2.10.0+cu130 | sm_121 | 30. 11. s `HF_TOKEN`: speaker-diarization-3.1 načtená (28 s); 28. 11. bez tokenu 401 |
 | xtts | ✅ | 2.10.0+cu130 | sm_121 | image z AiStacku |
 | moss | – | – | – | netestováno (mimo odsouhlasený seznam modelů) |
 
@@ -20,6 +20,10 @@
 - **Whisper na CPU:** worker `asr` s `ASR_WHISPER_DEVICE=auto` přepne na CPU a int8
   (20 jader ARM). Rychlost se změří na testovacím dílu. Když bude moc pomalý, další krok je
   CTranslate2 sestavený ze zdroje s CUDA pro aarch64 (vlastní stage v `workers/asr/Dockerfile`).
-- **pyannote:** po doplnění `HF_TOKEN` (odsouhlasené podmínky
-  `pyannote/speaker-diarization-3.1` a `pyannote/wespeaker-voxceleb-resnet34-LM`) smoke zopakovat
-  jen pro `MODELS=pyannote`.
+- **pyannote:** potřebuje `HF_TOKEN` v `.env` na SPARKu a odsouhlasené podmínky
+  `pyannote/speaker-diarization-3.1`, `pyannote/segmentation-3.0` a
+  `pyannote/speaker-diarization-community-1` (pyannote 4 z něj bere PLDA i pro pipeline 3.1;
+  bez souhlasu 403). `wespeaker-voxceleb-resnet34-LM` podmínky nemá.
+- **Vlastník souborů:** kontejnery, které si Docker spustí s neexistujícím bind mountem, založí
+  `models/` a `scratch/` jako root a worker pak nemůže zapisovat. `make deploy-spark` je proto
+  zakládá předem; smoke běží pod uživatelem.
