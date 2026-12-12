@@ -93,6 +93,9 @@ UPDATE characters SET ref_path = ? WHERE series_id = ? AND name = ?;
 -- name: SetSegmentCS :exec
 UPDATE segments SET text_cs = ? WHERE episode_id = ? AND idx = ?;
 
+-- name: SetSegmentSong :exec
+UPDATE segments SET is_song = ? WHERE episode_id = ? AND idx = ?;
+
 -- name: ListSegmentsWithCharacter :many
 SELECT s.*, COALESCE(c.name, '') AS character_name
 FROM segments s LEFT JOIN characters c ON c.id = s.character_id

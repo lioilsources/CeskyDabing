@@ -68,6 +68,17 @@ sparkctl exec dabing dabing-separate 60 20 "dabing: bluey s01e03" -- \
   bin/dub run bluey s01e03 --until separate
 ```
 
+Po `separate` následují dvě dávky podle služby, kterou kroky potřebují:
+
+```bash
+sparkctl exec dabing dabing-asr 20 20 "dabing: bluey s01e03 přepis" -- \
+  bin/dub run bluey s01e03 --until transcribe
+sparkctl exec dabing qwen36 30 20 "dabing: bluey s01e03 postavy" -- \
+  bin/dub run bluey s01e03 --until refs       # songs potřebuje LLM
+```
+
+Pak zkontroluj `cast.yaml` a pokračuj `--until translate` (zase s `qwen36`).
+
 `exec` posílá heartbeat, při odsunutí příkaz zastaví a později pustí znovu. Pipeline je
 idempotentní, takže přerušený krok se při dalším běhu prostě zopakuje.
 

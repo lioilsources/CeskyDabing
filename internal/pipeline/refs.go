@@ -161,8 +161,8 @@ func (s Refs) Run(ctx context.Context, ep *Episode) (Outputs, error) {
 	byChar := map[string][]RefSegment{}
 	spans := map[string][][2]float64{}
 	for _, sg := range segs {
-		if sg.CharacterID == nil {
-			continue
+		if sg.CharacterID == nil || sg.IsSong != 0 {
+			continue // a sung reference would make the cloned voice sing
 		}
 		name := names[*sg.CharacterID]
 		spans[name] = append(spans[name], [2]float64{sg.StartS, sg.EndS})

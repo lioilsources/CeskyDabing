@@ -38,8 +38,23 @@ func (s Identify) Run(ctx context.Context, ep *Episode) (Outputs, error) {
 	if err != nil {
 		return nil, err
 	}
+	segs, err := s.Store.ListSegments(ctx, ep.ID)
+	if err != nil {
+		return nil, err
+	}
+	speaks, sings := map[string]bool{}, map[string]bool{}
+	for _, sg := range segs {
+		if sg.IsSong != 0 {
+			sings[sg.Speaker] = true
+		} else {
+			speaks[sg.Speaker] = true
+		}
+	}
 	speakers := make([]cast.Speaker, 0, len(tr.Speakers))
 	for _, sp := range tr.Speakers {
+		if sings[sp.Id] && !speaks[sp.Id] {
+			continue // only sings: stays in the original, needs no voice
+		}
 		speakers = append(speakers, cast.Speaker{
 			ID: sp.Id, Embedding: sp.Embedding, F0Mean: deref(sp.F0Mean), F0Std: deref(sp.F0Std),
 		})

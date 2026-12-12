@@ -23,7 +23,7 @@ import (
 
 // Steps is the step order (00-DABING_PLAN §2).
 var Steps = []string{
-	"extract", "separate", "transcribe", "identify", "refs",
+	"extract", "separate", "transcribe", "songs", "identify", "refs",
 	"translate", "synthesize", "fit", "mix", "mux",
 }
 
