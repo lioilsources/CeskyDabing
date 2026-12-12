@@ -568,6 +568,21 @@ func (q *Queries) SetSegmentFit(ctx context.Context, arg SetSegmentFitParams) er
 	return err
 }
 
+const setSegmentSong = `-- name: SetSegmentSong :exec
+UPDATE segments SET is_song = ? WHERE episode_id = ? AND idx = ?
+`
+
+type SetSegmentSongParams struct {
+	IsSong    int64 `json:"is_song"`
+	EpisodeID int64 `json:"episode_id"`
+	Idx       int64 `json:"idx"`
+}
+
+func (q *Queries) SetSegmentSong(ctx context.Context, arg SetSegmentSongParams) error {
+	_, err := q.db.ExecContext(ctx, setSegmentSong, arg.IsSong, arg.EpisodeID, arg.Idx)
+	return err
+}
+
 const setSegmentTTS = `-- name: SetSegmentTTS :exec
 UPDATE segments SET tts_path = ?, tts_duration = ? WHERE episode_id = ? AND idx = ?
 `

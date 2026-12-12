@@ -46,12 +46,12 @@ bin/dub status
 Na SPARK se pipeline pouští přes `sparkctl exec` — viz [docs/spark.md](docs/spark.md).
 
 Výstupy v `work/<serial>/<dil>/`: `audio.wav` (48 kHz), `info.json`, `vocals.wav`,
-`background.wav`, `stems/`, `segments.json`, `identify.json`, `refs.json`, `translate.json`,
+`background.wav`, `stems/`, `segments.json`, `songs.json`, `identify.json`, `refs.json`, `translate.json`,
 `tts/`, `synthesize.json`, `fit/`, `fit.json`, `cs.wav`, `mix.json`, `cs.srt`.
 Hotové video: `done/<serial>/<název>.cs.mkv` (česká stopa výchozí, originál druhý, české titulky).
 Stav kroků je v tabulce `episode_steps`, každé volání workeru a LLM v `jobs`.
 
-Kroky: extract → separate → transcribe → identify → refs → translate → synthesize → fit → mix → mux.
+Kroky: extract → separate → transcribe → songs → identify → refs → translate → synthesize → fit → mix → mux.
 
 Soubory seriálu v `series/<serial>/`:
 - `cast.yaml` — postavy (zdroj pravdy). Nová postava se jmenuje `UNKNOWN_n`; jméno, strategii
