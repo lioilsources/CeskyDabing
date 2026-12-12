@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/lioilsources/CeskyDabing/internal/cast"
 	"github.com/lioilsources/CeskyDabing/internal/media"
 	"github.com/lioilsources/CeskyDabing/internal/store"
 	"github.com/lioilsources/CeskyDabing/internal/store/db"
@@ -23,6 +24,8 @@ type Translate struct {
 	Store *store.Store
 	Root  string
 	LLM   translate.LLM
+	// Reviewer corrects the translation scene by scene; nil = no review.
+	Reviewer translate.LLM
 }
 
 // TranslatedLine is one entry of translate.json.
@@ -41,7 +44,11 @@ func NewTranslator(root, series string, llm translate.LLM) (*translate.Translato
 	if err != nil {
 		return nil, err
 	}
-	return &translate.Translator{LLM: llm, Glossary: g, Series: series, CheckModel: RejectFallback}, nil
+	c, err := cast.Load(filepath.Join(SeriesDir(root, series), FileCast))
+	if err != nil {
+		return nil, err
+	}
+	return &translate.Translator{LLM: llm, Glossary: g, Series: series, Roles: Roles(c), CheckModel: RejectFallback}, nil
 }
 
 // RejectFallback fails an answer from the small fallback model the gateway
@@ -61,6 +68,9 @@ func (s Translate) Run(ctx context.Context, ep *Episode) (Outputs, error) {
 	tr, err := NewTranslator(s.Root, ep.Series, loggedLLM{LLM: s.LLM, store: s.Store, ep: ep, step: "translate"})
 	if err != nil {
 		return nil, err
+	}
+	if s.Reviewer != nil {
+		tr.Reviewer = loggedLLM{LLM: s.Reviewer, store: s.Store, ep: ep, step: "review"}
 	}
 	var lines []translate.Line
 	for _, sg := range segs {

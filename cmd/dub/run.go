@@ -125,11 +125,14 @@ func (a *app) runner(st *store.Store, so stepOptions) (*pipeline.Runner, error) 
 	steps["refs"] = pipeline.Refs{Store: st, Root: a.cfg.Root, Log: a.log}
 	if l := a.cfg.LLM; l.URL == "" {
 		steps["translate"] = failing{fmt.Errorf("LLM nemá adresu: nastav SPARK_HOST v .env nebo DUB_LLM_URL")}
-		steps["songs"] = steps["translate"]
+		steps["songs"], steps["assign"] = steps["translate"], steps["translate"]
 	} else {
 		llm := translate.NewHTTPLLM(l.URL, l.Model, l.APIKey, l.Timeout)
+		thinking := translate.NewHTTPLLM(l.URL, l.Model, l.APIKey, l.Timeout)
+		thinking.Think = true
 		steps["songs"] = pipeline.Songs{Store: st, LLM: llm, Log: a.log}
-		steps["translate"] = pipeline.Translate{Store: st, Root: a.cfg.Root, LLM: llm}
+		steps["assign"] = pipeline.Assign{Store: st, Root: a.cfg.Root, LLM: thinking, Log: a.log}
+		steps["translate"] = pipeline.Translate{Store: st, Root: a.cfg.Root, LLM: llm, Reviewer: thinking}
 	}
 	if t := a.cfg.TTS; t.URL == "" {
 		steps["synthesize"] = failing{fmt.Errorf("TTS nemá adresu: nastav SPARK_HOST v .env nebo DUB_TTS_URL")}
