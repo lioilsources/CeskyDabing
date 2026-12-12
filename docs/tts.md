@@ -27,3 +27,27 @@ U strategie A (klon hlasu původního herce z dílu) je to rozhodnutí vlastník
 počítá s klonováním skutečných herců jen pro domácí použití. U strategie B (katalog
 z Common Voice CC0, vlastní nahrávky se svolením) jsou hodnoty jasné: `licensed`
 nebo `consented`.
+
+## Vlastní nahraný hlas (strategie B)
+
+Nahraj 20–30 s souvislé české řeči v tichu, bez hudby (telefon stačí), a ulož ji:
+
+```bash
+bin/dub voice add tata nahravka.m4a        # → voices/tata/ref.wav
+```
+
+V `series/<serial>/cast.yaml` pak:
+
+```yaml
+default_voice: tata          # pro postavy bez vlastního hlasu
+characters:
+  - name: Bandit
+    strategy: B
+    voice: tata-hluboky      # volitelné: jiná nahrávka pro tuhle postavu
+```
+
+Jedna nahrávka = jeden hlas pro všechny postavy. Aby se postavy lišily, nahraj víc
+poloh hlasu (`tata-hluboky`, `tata-piskot`…) a přiřaď je.
+
+Při `DUB_TTS_VOICE_RIGHTS=own` krok `synthesize` skončí chybou, pokud některá postava pořád
+používá hlas herce z dílu (strategie A). Do služby se v tom případě nenahraje nic.

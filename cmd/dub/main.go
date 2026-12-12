@@ -39,7 +39,7 @@ func main() {
 		},
 	}
 	root.PersistentFlags().StringVar(&a.cfgPath, "config", config.DefaultPath(), "konfigurační soubor")
-	root.AddCommand(a.addCmd(), a.runCmd(), a.statusCmd(), a.doctorCmd(), a.serviceCmd())
+	root.AddCommand(a.addCmd(), a.runCmd(), a.statusCmd(), a.doctorCmd(), a.voiceCmd(), a.serviceCmd())
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

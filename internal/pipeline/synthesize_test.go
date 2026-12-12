@@ -15,11 +15,13 @@ import (
 )
 
 type fakeTTS struct {
-	calls atomic.Int32
-	dir   string
+	voices []tts.Voice
+	calls  atomic.Int32
+	dir    string
 }
 
 func (f *fakeTTS) EnsureVoice(_ context.Context, v tts.Voice) (string, error) {
+	f.voices = append(f.voices, v)
 	return "voice-" + v.Character, nil
 }
 

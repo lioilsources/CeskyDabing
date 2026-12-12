@@ -12,6 +12,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"github.com/lioilsources/CeskyDabing/internal/cast"
 	"github.com/lioilsources/CeskyDabing/internal/media"
 	"github.com/lioilsources/CeskyDabing/internal/store"
 	"github.com/lioilsources/CeskyDabing/internal/store/db"
@@ -33,7 +34,9 @@ type Synthesize struct {
 	TTS      tts.TTS
 	FF       media.FFmpeg
 	Parallel int
-	Log      *slog.Logger
+	// Rights is the declaration the voices are stored with (tts.voice_rights).
+	Rights string
+	Log    *slog.Logger
 }
 
 // SynthLine is one entry of synthesize.json.
@@ -156,19 +159,48 @@ func (s Synthesize) duration(ctx context.Context, path string) (float64, error) 
 
 // voices stores each character's reference in the TTS service once.
 func (s Synthesize) voices(ctx context.Context, ep *Episode, segs []db.ListSegmentsForTTSRow) (map[string]string, error) {
-	out := map[string]string{}
+	c, err := cast.Load(filepath.Join(SeriesDir(s.Root, ep.Series), FileCast))
+	if err != nil {
+		return nil, err
+	}
+	// Resolve and check everything first: nothing is uploaded when one
+	// character does not match the rights declaration.
+	refs := map[string]tts.Voice{}
+	var order []string
 	for _, sg := range segs {
-		if _, done := out[sg.CharacterName]; done || sg.RefPath == "" {
+		name := sg.CharacterName
+		if _, done := refs[name]; done || name == "" || sg.IsSong != 0 {
 			continue
 		}
-		id, err := s.TTS.EnsureVoice(ctx, tts.Voice{
-			Series: ep.Series, Character: sg.CharacterName, Language: "cs",
-			RefPath: filepath.Join(SeriesDir(s.Root, ep.Series), sg.RefPath),
-		})
+		recorded, err := recordedVoice(c, name)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", sg.CharacterName, err)
+			return nil, err
 		}
-		out[sg.CharacterName] = id
+		v := tts.Voice{Series: ep.Series, Character: name, Language: "cs"}
+		switch {
+		case recorded != "":
+			// One recording is one voice, whoever it plays.
+			v.Series, v.Character = DirVoices, recorded
+			if v.RefPath, err = VoicePath(s.Root, recorded); err != nil {
+				return nil, err
+			}
+		case sg.RefPath == "":
+			continue
+		case s.Rights == RightsOwn:
+			return nil, fmt.Errorf("%s má strategii A (hlas herce z dílu), ale práva k hlasu jsou prohlášená jako %q; nastav v cast.yaml strategy: B a voice", name, RightsOwn)
+		default:
+			v.RefPath = filepath.Join(SeriesDir(s.Root, ep.Series), sg.RefPath)
+		}
+		refs[name] = v
+		order = append(order, name)
+	}
+	out := map[string]string{}
+	for _, name := range order {
+		id, err := s.TTS.EnsureVoice(ctx, refs[name])
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		out[name] = id
 	}
 	return out, nil
 }
