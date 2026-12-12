@@ -1,5 +1,5 @@
 # =============================================================================
-# dabing worker asr — WhisperX + pyannote on GB10 (sm_121, aarch64)
+# dabing worker asr — Cohere Transcribe / WhisperX + pyannote on GB10 (sm_121, aarch64)
 # =============================================================================
 #
 # Same base as worker separate (CUDA 13 + torch 2.10 cu130 from pip). Built by a
@@ -47,8 +47,7 @@ COPY asr/app /srv/app
 WORKDIR /srv
 
 # Weights download on first use into HF_HOME (volume /models). pyannote needs HF_TOKEN.
-ENV ASR_BACKEND=whisperx \
-    ASR_MODEL=large-v3 \
+ENV ASR_BACKEND=cohere \
     ASR_SCRATCH=/scratch \
     HF_HOME=/models/hf \
     TORCH_HOME=/models/torch \

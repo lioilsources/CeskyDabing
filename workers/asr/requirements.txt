@@ -11,8 +11,9 @@ nltk>=3.9.1
 numpy>=2.1.0
 omegaconf>=2.3.0
 pandas>=2.2.3
-huggingface-hub<1.0.0
-transformers>=4.48.0,<5
+# Cohere Transcribe 2.0 needs transformers 5.27. That needs huggingface-hub 1.x, which
+# whisperx forbids on paper (<1.0.0); its --no-deps install ignores the pin.
+transformers>=5.27.0,<6
 librosa==0.11.0
 soundfile==0.13.1
 

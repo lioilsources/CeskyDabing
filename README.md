@@ -19,7 +19,7 @@ internal/workers/<w>/       Go klienti generovaní z workers/<w>/openapi.yaml (o
 internal/workers/files/     společné souborové API workerů (upload fallback)
 workers/common/             společný kód Python workerů (kořeny, scratch, /v1/files)
 workers/separate/           FastAPI + Demucs htdemucs_ft, Dockerfile pro GB10
-workers/asr/                FastAPI + WhisperX + pyannote (přepis, slova, mluvčí, embedding, F0)
+workers/asr/                FastAPI + Cohere Transcribe (záloha WhisperX) + pyannote (přepis, slova, mluvčí, embedding, F0)
 workers/smoke/              M0 smoke test modelů na sm_121
 deploy/compose.spark.yaml   workery na SPARKu (spouští je broker)
 docs/                       nfs.md (úložiště), spark.md (broker, build, běh)
