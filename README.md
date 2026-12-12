@@ -46,16 +46,18 @@ bin/dub status
 Na SPARK se pipeline pouští přes `sparkctl exec` — viz [docs/spark.md](docs/spark.md).
 
 Výstupy v `work/<serial>/<dil>/`: `audio.wav` (48 kHz), `info.json`, `vocals.wav`,
-`background.wav`, `stems/`, `segments.json`, `songs.json`, `identify.json`, `refs.json`, `translate.json`,
+`background.wav`, `stems/`, `segments.json`, `songs.json`, `identify.json`, `assign.json`, `refs.json`, `translate.json`,
 `tts/`, `synthesize.json`, `fit/`, `fit.json`, `cs.wav`, `mix.json`, `cs.srt`.
 Hotové video: `done/<serial>/<název>.cs.mkv` (česká stopa výchozí, originál druhý, české titulky).
 Stav kroků je v tabulce `episode_steps`, každé volání workeru a LLM v `jobs`.
 
-Kroky: extract → separate → transcribe → songs → identify → refs → translate → synthesize → fit → mix → mux.
+Kroky: extract → separate → transcribe → songs → identify → assign → refs → translate → synthesize → fit → mix → mux.
 
 Soubory seriálu v `series/<serial>/`:
 - `cast.yaml` — postavy (zdroj pravdy). Nová postava se jmenuje `UNKNOWN_n`; jméno, strategii
   a poznámky můžeš upravit, `centroid` a `episodes` spravuje `dub`.
+  Když je jedna postava pod dvěma hlasy (křik, šepot), přidej druhé `same_as: <jméno>`;
+  `gender` a `notes` pomáhají LLM poznat, kdo mluví, a trefit rod v překladu.
 - `refs/<postava>.wav` — reference hlasu; existující se nepřepisuje, pro novou ji smaž.
 - `glossary.yaml` — volitelný glosář pro překlad:
   ```yaml
