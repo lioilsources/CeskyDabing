@@ -18,7 +18,7 @@
   pyannote 3.x na torchaudio 2.10 padá už při importu (`torchaudio.AudioMetaData`).
   torchcodec potřebuje `libpython3.12.so` (balík `libpython3.12t64`).
 - **Whisper na CPU:** worker `asr` s `ASR_WHISPER_DEVICE=auto` přepne na CPU a int8
-  (20 jader ARM). Rychlost se změří na testovacím dílu. Když bude moc pomalý, další krok je
+  (20 jader ARM). Od 12. 12. je to jen záloha, výchozí je Cohere na GPU (`docs/asr-bench.md`). Když bude moc pomalý, další krok je
   CTranslate2 sestavený ze zdroje s CUDA pro aarch64 (vlastní stage v `workers/asr/Dockerfile`).
 - **pyannote:** potřebuje `HF_TOKEN` v `.env` na SPARKu a odsouhlasené podmínky
   `pyannote/speaker-diarization-3.1`, `pyannote/segmentation-3.0` a

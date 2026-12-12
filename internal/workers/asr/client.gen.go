@@ -31,7 +31,7 @@ type FileRef struct {
 
 // Health defines model for Health.
 type Health struct {
-	// Backend whisperx | passthrough
+	// Backend cohere | whisperx | passthrough
 	Backend string `json:"backend"`
 
 	// Device device of the ASR model; diarization may differ

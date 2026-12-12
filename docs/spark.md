@@ -10,7 +10,7 @@ SPARKu nespouští nic — ani `docker compose up`, ani build image.
 | Služba brokeru | Kontejner | Port | Paměť | Stav |
 |---|---|---|---|---|
 | `dabing-separate` | `dabing-separate` | 8101 | změřit (odhad 8 GiB) | definice níže, čeká na PR do AiStacku |
-| `dabing-asr` | `dabing-asr` | 8105 | změřit | worker hotový, PR do AiStacku po smoke testu |
+| `dabing-asr` | `dabing-asr` | 8105 | 16 GiB (špička na GPU 12 GiB) | vzor v AiStacku, v ostrém configu brokeru zatím chybí |
 | `tts` (AiStack) | `audio-tts-xtts` za službou `audio` | 8093 | už v brokeru | M1 používá tuhle službu, vlastní worker odložený (docs/tts.md) |
 
 Porty 8102–8104 jsou na SPARKu obsazené jinými službami.

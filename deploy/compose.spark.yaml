@@ -43,7 +43,8 @@ services:
     # HF_TOKEN comes from the repo-root .env on SPARK (never rsynced, never committed).
     env_file: [{path: ../.env, required: false}]
     environment:
-      ASR_MODEL: large-v3
+      # cohere (GPU) | whisperx (fallback, Whisper on CPU). Other model: ASR_MODEL.
+      ASR_BACKEND: "${ASR_BACKEND:-cohere}"
       ASR_IDLE_UNLOAD_S: "600"
       ASR_ROOTS: "${DUB_ROOT:-/mnt/dabing}:/scratch"
 

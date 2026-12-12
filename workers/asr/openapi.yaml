@@ -80,7 +80,7 @@ components:
       required: [status, backend, model, device, loaded]
       properties:
         status: { type: string }
-        backend: { type: string, description: "whisperx | passthrough" }
+        backend: { type: string, description: "cohere | whisperx | passthrough" }
         model: { type: string }
         device: { type: string, description: "device of the ASR model; diarization may differ" }
         loaded: { type: boolean }

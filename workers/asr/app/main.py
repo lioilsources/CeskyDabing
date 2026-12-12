@@ -1,13 +1,13 @@
-"""Worker asr — WhisperX transcription, word alignment and pyannote diarization.
+"""Worker asr — transcription with word times (Cohere Transcribe or WhisperX) and pyannote diarization.
 
 POST /v1/transcribe takes vocals.wav on the shared storage and writes
 segments.json (schema Transcript in ../openapi.yaml): segments with words and a
 speaker id, and per speaker an embedding plus F0 statistics. No pipeline logic.
 
 Environment (plus the ASR_* variables of dabing_worker):
-  ASR_BACKEND        whisperx | passthrough (passthrough = no model, for tests)
-  ASR_MODEL          Whisper model, default large-v3
-  ASR_BATCH_SIZE     transcription batch size (16)
+  ASR_BACKEND        cohere | whisperx | passthrough (passthrough = no model, for tests)
+  ASR_MODEL          model of the backend, default CohereLabs/cohere-transcribe-2.0 or large-v3
+  ASR_BATCH_SIZE     Whisper batch size (16)
   ASR_WHISPER_DEVICE auto | cuda | cpu — CTranslate2 aarch64 wheels may be CPU-only
   ASR_DIARIZE_MODEL  pyannote pipeline, default pyannote/speaker-diarization-3.1
   HF_TOKEN           Hugging Face token with the pyannote model terms accepted
@@ -25,11 +25,16 @@ from pydantic import BaseModel, Field
 
 from dabing_worker import Worker, write_json
 
-BACKEND = os.environ.get("ASR_BACKEND", "whisperx")
-MODEL = os.environ.get("ASR_MODEL", "large-v3")
+DEFAULT_MODELS = {"cohere": "CohereLabs/cohere-transcribe-2.0", "whisperx": "large-v3", "passthrough": "passthrough"}
+BACKEND = os.environ.get("ASR_BACKEND", "cohere")
+if BACKEND not in DEFAULT_MODELS:
+    raise ValueError(f"ASR_BACKEND={BACKEND}: expected one of {', '.join(DEFAULT_MODELS)}")
+MODEL = os.environ.get("ASR_MODEL") or DEFAULT_MODELS[BACKEND]
 BATCH_SIZE = int(os.environ.get("ASR_BATCH_SIZE", "16"))
 DIARIZE_MODEL = os.environ.get("ASR_DIARIZE_MODEL", "pyannote/speaker-diarization-3.1")
-SR = 16000  # WhisperX and pyannote both work at 16 kHz
+SR = 16000  # all the models work at 16 kHz
+SENTENCE_GAP_S = 0.8  # a longer pause ends a segment even without punctuation
+ABBREVIATIONS = {"mr.", "mrs.", "ms.", "dr.", "st."}
 F0_MAX_S = 60.0  # seconds of speech per speaker used for F0 statistics
 
 worker = Worker("asr", "ASR")
@@ -120,6 +125,19 @@ def build_speakers(audio: np.ndarray, segments: list[dict], embeddings: dict[str
     return out
 
 
+def sentences(words: list[dict]) -> list[dict]:
+    """Group timed words into segments at sentence ends and at pauses."""
+    out: list[list[dict]] = []
+    for w in words:
+        prev = out[-1][-1] if out else None
+        if prev is None or w["start"] - prev["end"] > SENTENCE_GAP_S or (
+                prev["word"].rstrip("\"'”’)").endswith((".", "?", "!", "…")) and prev["word"].lower() not in ABBREVIATIONS):
+            out.append([])
+        out[-1].append(w)
+    return [{"start": ws[0]["start"], "end": ws[-1]["end"], "text": " ".join(w["word"] for w in ws), "words": ws}
+            for ws in out]
+
+
 # --------------------------------------------------------------------------- backends
 
 
@@ -156,27 +174,18 @@ class Passthrough:
         return {"language": language, "segments": segments, "speakers": speakers}
 
 
-class WhisperX:
+class ModelBackend:
+    """Diarization, embeddings and model cache; subclasses provide recognise()."""
+
     def __init__(self) -> None:
         import torch
 
         self.torch = torch
         self.torch_version = torch.__version__
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
-        self.whisper_device = self._whisper_device()
+        self.asr_device = self.device
         self.models: dict[str, Any] = {}
         self.last_used = time.monotonic()
-
-    def _whisper_device(self) -> str:
-        want = os.environ.get("ASR_WHISPER_DEVICE", "auto")
-        if want != "auto":
-            return want
-        import ctranslate2
-
-        if self.device == "cuda" and ctranslate2.get_cuda_device_count() > 0:
-            return "cuda"
-        log.warning("CTranslate2 %s does not see CUDA, Whisper runs on CPU", ctranslate2.__version__)
-        return "cpu"
 
     def loaded(self) -> bool:
         return bool(self.models)
@@ -194,19 +203,14 @@ class WhisperX:
             self.models[key] = load()
         return self.models[key]
 
+    def recognise(self, audio: np.ndarray, language: str) -> list[dict]:
+        """Segments with start, end, text and timed words."""
+        raise NotImplementedError
+
     def transcribe(self, audio: np.ndarray, language: str, min_spk: int | None, max_spk: int | None) -> dict:
         import whisperx
 
-        compute = "float16" if self.whisper_device == "cuda" else "int8"
-        asr = self._get(f"whisper:{MODEL}", lambda: whisperx.load_model(
-            MODEL, self.whisper_device, compute_type=compute, language=language))
-        result = asr.transcribe(audio, batch_size=BATCH_SIZE, language=language)
-
-        align_model, meta = self._get(f"align:{language}", lambda: whisperx.load_align_model(
-            language_code=language, device=self.device))
-        result = whisperx.align(result["segments"], align_model, meta, audio, self.device,
-                                return_char_alignments=False)
-
+        result = {"segments": self.recognise(audio, language)}
         diarize = self._get("diarize", self._diarization_pipeline)
         try:
             dia, raw_emb = diarize(audio, min_speakers=min_spk, max_speakers=max_spk, return_embeddings=True)
@@ -247,7 +251,61 @@ class WhisperX:
         return out
 
 
-backend = Passthrough() if BACKEND == "passthrough" else WhisperX()
+class WhisperX(ModelBackend):
+    def __init__(self) -> None:
+        super().__init__()
+        self.asr_device = self._whisper_device()
+
+    def _whisper_device(self) -> str:
+        want = os.environ.get("ASR_WHISPER_DEVICE", "auto")
+        if want != "auto":
+            return want
+        import ctranslate2
+
+        if self.device == "cuda" and ctranslate2.get_cuda_device_count() > 0:
+            return "cuda"
+        log.warning("CTranslate2 %s does not see CUDA, Whisper runs on CPU", ctranslate2.__version__)
+        return "cpu"
+
+    def recognise(self, audio: np.ndarray, language: str) -> list[dict]:
+        import whisperx
+
+        compute = "float16" if self.asr_device == "cuda" else "int8"
+        asr = self._get(f"whisper:{MODEL}", lambda: whisperx.load_model(
+            MODEL, self.asr_device, compute_type=compute, language=language))
+        result = asr.transcribe(audio, batch_size=BATCH_SIZE, language=language)
+
+        align_model, meta = self._get(f"align:{language}", lambda: whisperx.load_align_model(
+            language_code=language, device=self.device))
+        result = whisperx.align(result["segments"], align_model, meta, audio, self.device,
+                                return_char_alignments=False)
+        return result["segments"]
+
+
+class Cohere(ModelBackend):
+    """Cohere Transcribe: text and word times from one model, long audio is chunked by the processor."""
+
+    def _load(self):
+        from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
+
+        dtype = self.torch.bfloat16 if self.device == "cuda" else self.torch.float32
+        model = AutoModelForSpeechSeq2Seq.from_pretrained(MODEL, dtype=dtype).to(self.device).eval()
+        return AutoProcessor.from_pretrained(MODEL), model
+
+    def recognise(self, audio: np.ndarray, language: str) -> list[dict]:
+        processor, model = self._get(f"cohere:{MODEL}", self._load)
+        inputs = processor.apply_transcription_request(audio, sampling_rate=SR, language=language)
+        inputs = inputs.to(model.device, dtype=model.dtype)
+        with self.torch.inference_mode():
+            out = model.generate(**inputs, return_alignment_logits=True)
+        texts = processor.decode(out.sequences, skip_special_tokens=True)
+        timed = processor.align_word_timestamps(texts, out.alignment_logits, inputs["attention_mask"],
+                                                language=language, audio_chunk_index=inputs["audio_chunk_index"])
+        return sentences([{"word": c["text"].strip(), "start": float(c["timestamp"][0]), "end": float(c["timestamp"][1])}
+                          for c in timed[0]["chunks"] if c["text"].strip()])
+
+
+backend = {"passthrough": Passthrough, "whisperx": WhisperX, "cohere": Cohere}[BACKEND]()
 worker.unload_when_idle(backend)
 
 
@@ -268,8 +326,8 @@ def load_audio(path) -> np.ndarray:
 
 @app.get("/healthz", response_model=Health)
 def healthz() -> Health:
-    return Health(status="ok", backend=BACKEND, model=MODEL if BACKEND != "passthrough" else "passthrough",
-                  device=getattr(backend, "whisper_device", backend.device), loaded=backend.loaded(),
+    return Health(status="ok", backend=BACKEND, model=MODEL,
+                  device=getattr(backend, "asr_device", backend.device), loaded=backend.loaded(),
                   torch=backend.torch_version)
 
 
@@ -292,8 +350,8 @@ def transcribe(req: TranscribeRequest) -> TranscribeResult:
     res = TranscribeResult(
         segments_path=str(path), language=tr["language"], duration_s=duration,
         segments=len(tr["segments"]), speakers=len(tr["speakers"]),
-        model=MODEL if BACKEND != "passthrough" else "passthrough",
-        device=getattr(backend, "whisper_device", backend.device), elapsed_s=time.monotonic() - t0,
+        model=MODEL,
+        device=getattr(backend, "asr_device", backend.device), elapsed_s=time.monotonic() - t0,
     )
     log.info("done in %.1f s: %d segments, %d speakers", res.elapsed_s, res.segments, res.speakers)
     return res
