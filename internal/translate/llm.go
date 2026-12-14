@@ -29,7 +29,10 @@ type HTTPLLM struct {
 	BaseURL string // e.g. http://host:8080/v1
 	Model   string
 	APIKey  string
-	HTTP    *http.Client
+	// Think lets Qwen3 style models reason first: slower, better for assigning
+	// speakers. The gateway cuts a call off after 5 minutes regardless.
+	Think bool
+	HTTP  *http.Client
 }
 
 func NewHTTPLLM(baseURL, model, apiKey string, timeout time.Duration) *HTTPLLM {
@@ -38,11 +41,10 @@ func NewHTTPLLM(baseURL, model, apiKey string, timeout time.Duration) *HTTPLLM {
 
 func (l *HTTPLLM) Complete(ctx context.Context, msgs []Message) (string, string, error) {
 	body, _ := json.Marshal(map[string]any{
-		"model":       l.Model,
-		"messages":    msgs,
-		"temperature": 0.3,
-		// Qwen3 style models: no reasoning trace for a translation.
-		"chat_template_kwargs": map[string]any{"enable_thinking": false},
+		"model":                l.Model,
+		"messages":             msgs,
+		"temperature":          0.3,
+		"chat_template_kwargs": map[string]any{"enable_thinking": l.Think},
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(l.BaseURL, "/")+"/chat/completions", bytes.NewReader(body))
 	if err != nil {

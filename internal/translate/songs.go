@@ -65,47 +65,28 @@ func (t *Translator) songWindow(ctx context.Context, win []SongLine, out map[int
 		user.WriteByte('\n')
 	}
 	msgs := []Message{{Role: "system", Content: songPrompt}, {Role: "user", Content: user.String()}}
-	var lastErr error
-	for attempt := 0; attempt < 2; attempt++ {
-		ranges, err := t.askSongs(ctx, msgs, win)
-		if err == nil {
-			for _, r := range ranges {
-				markSong(win, r, out)
-			}
-			return nil
-		}
-		lastErr = err
-		if ctx.Err() != nil {
-			break
-		}
-	}
-	return fmt.Errorf("písničky: %w", lastErr)
-}
-
-func (t *Translator) askSongs(ctx context.Context, msgs []Message, win []SongLine) ([]SongRange, error) {
-	text, model, err := t.LLM.Complete(ctx, msgs)
-	if err == nil && t.CheckModel != nil {
-		err = t.CheckModel(model)
-	}
-	if err != nil {
-		return nil, err
-	}
 	var ans struct {
 		Songs *[]SongRange `json:"songs"`
 	}
-	if err := json.Unmarshal([]byte(extractJSON(text)), &ans); err != nil {
-		return nil, fmt.Errorf("llm: odpověď není JSON: %w", err)
-	}
-	if ans.Songs == nil {
-		return nil, fmt.Errorf("llm: v odpovědi chybí songs")
-	}
-	first, last := win[0].ID, win[len(win)-1].ID
-	for _, r := range *ans.Songs {
-		if r.From > r.To || r.From < first || r.To > last {
-			return nil, fmt.Errorf("llm: neplatný rozsah písničky %d–%d", r.From, r.To)
+	err := t.askJSON(ctx, t.LLM, msgs, &ans, func() error {
+		if ans.Songs == nil {
+			return fmt.Errorf("llm: v odpovědi chybí songs")
 		}
+		first, last := win[0].ID, win[len(win)-1].ID
+		for _, r := range *ans.Songs {
+			if r.From > r.To || r.From < first || r.To > last {
+				return fmt.Errorf("llm: neplatný rozsah písničky %d–%d", r.From, r.To)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("písničky: %w", err)
 	}
-	return *ans.Songs, nil
+	for _, r := range *ans.Songs {
+		markSong(win, r, out)
+	}
+	return nil
 }
 
 func markSong(win []SongLine, r SongRange, out map[int]bool) {

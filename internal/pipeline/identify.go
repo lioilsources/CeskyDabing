@@ -82,6 +82,9 @@ func (s Identify) sync(ctx context.Context, ep *Episode, c *cast.Cast, assigned 
 	return s.Store.Tx(ctx, func(q *db.Queries) error {
 		ids := map[string]int64{}
 		for _, ch := range c.Characters {
+			if ch.SameAs != "" {
+				continue // only another voice of a known character
+			}
 			strategy, speed := ch.Strategy, ch.Speed
 			if strategy == "" {
 				strategy = "A"

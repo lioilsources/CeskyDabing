@@ -69,6 +69,10 @@ type Translator struct {
 	Glossary *Glossary
 	// Series description for the prompt, e.g. the title.
 	Series string
+	// Roles are the characters of the series: gender and notes for the prompts.
+	Roles []Role
+	// Reviewer corrects every translated scene; nil = no review.
+	Reviewer LLM
 	// CheckModel rejects an answer from an unexpected model (silent fallback).
 	CheckModel func(model string) error
 }
@@ -77,6 +81,7 @@ const style = `Překládáš dětský animovaný seriál z angličtiny do češt
 Pravidla:
 - přirozená mluvená čeština, jak ji používá český dabing; krátké věty, žádný knižní styl;
 - tykání mezi dětmi a v rodině, vykání k cizím dospělým, pokud kontext neříká jinak;
+- rod sloves a přídavných jmen podle pohlaví postavy, která mluví;
 - jména a výrazy z glosáře přesně podle glosáře;
 - každá replika se musí vejít do max_znaku (včetně mezer), raději kratší; když je to nutné, zkracuj obsah, ne srozumitelnost;
 - citoslovce a smích přeber přirozeně (např. "Hehe", "Jé");
@@ -109,6 +114,11 @@ func (t *Translator) Translate(ctx context.Context, lines []Line) (map[int]strin
 		if err != nil {
 			return out, err
 		}
+		if t.Reviewer != nil {
+			if err := t.review(ctx, scene, prev, got); err != nil {
+				return out, err
+			}
+		}
 		for _, l := range scene {
 			out[l.ID] = got[l.ID]
 			prev = append(prev, fmt.Sprintf("%s: %s", l.Character, got[l.ID]))
@@ -120,11 +130,14 @@ func (t *Translator) Translate(ctx context.Context, lines []Line) (map[int]strin
 	return out, nil
 }
 
-func (t *Translator) scene(ctx context.Context, scene []Line, prev []string) (map[int]string, error) {
-	task, _ := json.MarshalIndent(scene, "", " ")
+// context is the part of the prompt shared by translation and review.
+func (t *Translator) context(prev []string) string {
 	var user strings.Builder
 	if t.Series != "" {
 		fmt.Fprintf(&user, "Seriál: %s\n\n", t.Series)
+	}
+	if len(t.Roles) > 0 {
+		fmt.Fprintf(&user, "Postavy:\n%s\n\n", roleSheet(t.Roles))
 	}
 	if g := t.glossaryText(); g != "" {
 		fmt.Fprintf(&user, "Glosář (en → cs):\n%s\n\n", g)
@@ -132,8 +145,12 @@ func (t *Translator) scene(ctx context.Context, scene []Line, prev []string) (ma
 	if len(prev) > 0 {
 		fmt.Fprintf(&user, "Předchozí repliky (už přeložené, jen pro kontext):\n%s\n\n", strings.Join(prev, "\n"))
 	}
-	fmt.Fprintf(&user, "Repliky k překladu:\n%s", task)
-	msgs := []Message{{Role: "system", Content: style}, {Role: "user", Content: user.String()}}
+	return user.String()
+}
+
+func (t *Translator) scene(ctx context.Context, scene []Line, prev []string) (map[int]string, error) {
+	task, _ := json.MarshalIndent(scene, "", " ")
+	msgs := []Message{{Role: "system", Content: style}, {Role: "user", Content: t.context(prev) + "Repliky k překladu:\n" + string(task)}}
 
 	var lastErr error
 	for attempt := 0; attempt < 2; attempt++ {

@@ -6,6 +6,7 @@
 package cast
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -28,6 +29,9 @@ type Cast struct {
 
 type Character struct {
 	Name string `yaml:"name"`
+	// SameAs marks another voice of a known character (shouting, whispering):
+	// speakers that match it belong to the character of that name.
+	SameAs string `yaml:"same_as,omitempty"`
 	// Strategy A = cross-lingual clone of the original, B = Czech catalog voice, C = hybrid.
 	Strategy string  `yaml:"strategy"`
 	Voice    string  `yaml:"voice,omitempty"` // catalog voice for B/C, e.g. cz_m_042
@@ -69,6 +73,14 @@ func Load(path string) (*Cast, error) {
 		seen[ch.Name] = true
 		if ch.vec, err = FromBase64(ch.Centroid); err != nil {
 			return nil, fmt.Errorf("%s: %s: %w", path, ch.Name, err)
+		}
+	}
+	for _, ch := range c.Characters {
+		if ch.SameAs == "" {
+			continue
+		}
+		if i := slices.IndexFunc(c.Characters, func(o *Character) bool { return o.Name == ch.SameAs }); i < 0 || c.Characters[i].SameAs != "" {
+			return nil, fmt.Errorf("%s: %s: same_as %q není jiná postava", path, ch.Name, ch.SameAs)
 		}
 	}
 	return &c, nil
@@ -124,7 +136,7 @@ func (c *Cast) Identify(episode string, speakers []Speaker) []Assignment {
 			c.Characters = append(c.Characters, best)
 			a.New, a.Score = true, 0
 		}
-		a.Character = best.Name
+		a.Character = cmp.Or(best.SameAs, best.Name)
 		out = append(out, a)
 		if !slices.Contains(best.Episodes, episode) && len(sp.Embedding) > 0 {
 			n := len(best.Episodes)

@@ -547,6 +547,21 @@ func (q *Queries) SetSegmentCS(ctx context.Context, arg SetSegmentCSParams) erro
 	return err
 }
 
+const setSegmentCharacter = `-- name: SetSegmentCharacter :exec
+UPDATE segments SET character_id = ? WHERE episode_id = ? AND idx = ?
+`
+
+type SetSegmentCharacterParams struct {
+	CharacterID *int64 `json:"character_id"`
+	EpisodeID   int64  `json:"episode_id"`
+	Idx         int64  `json:"idx"`
+}
+
+func (q *Queries) SetSegmentCharacter(ctx context.Context, arg SetSegmentCharacterParams) error {
+	_, err := q.db.ExecContext(ctx, setSegmentCharacter, arg.CharacterID, arg.EpisodeID, arg.Idx)
+	return err
+}
+
 const setSegmentFit = `-- name: SetSegmentFit :exec
 UPDATE segments SET stretch = ?, fit_iter = ? WHERE episode_id = ? AND idx = ?
 `
