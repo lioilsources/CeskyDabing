@@ -132,7 +132,9 @@ func (a *app) runner(st *store.Store, so stepOptions) (*pipeline.Runner, error) 
 		thinking.Think = true
 		steps["songs"] = pipeline.Songs{Store: st, LLM: llm, Log: a.log}
 		steps["assign"] = pipeline.Assign{Store: st, Root: a.cfg.Root, LLM: thinking, Log: a.log}
-		steps["translate"] = pipeline.Translate{Store: st, Root: a.cfg.Root, LLM: llm, Reviewer: thinking}
+		// The review runs without reasoning: with it a 25-line scene takes over
+		// the gateway's 5 minute limit.
+		steps["translate"] = pipeline.Translate{Store: st, Root: a.cfg.Root, LLM: llm, Reviewer: llm}
 	}
 	if t := a.cfg.TTS; t.URL == "" {
 		steps["synthesize"] = failing{fmt.Errorf("TTS nemá adresu: nastav SPARK_HOST v .env nebo DUB_TTS_URL")}
