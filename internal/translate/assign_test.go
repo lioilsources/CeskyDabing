@@ -45,3 +45,23 @@ func TestTranslateReview(t *testing.T) {
 		t.Fatal("a broken review must not pass silently")
 	}
 }
+
+func TestReviewBatchesAndLength(t *testing.T) {
+	var spans [][2]float64
+	for i := range ReviewBatch + 2 {
+		spans = append(spans, [2]float64{float64(i), float64(i + 1)})
+	}
+	rev := &fakeLLM{replies: []string{`{"lines":[{"id":1,"cs":"` + strings.Repeat("x", 40) + `"},{"id":2,"cs":"Ok"}]}`}}
+	tr := &Translator{LLM: &fakeLLM{}, Reviewer: rev}
+	got, err := tr.Translate(context.Background(), lines(spans...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An over-long correction is dropped, a short one kept.
+	if got[1] != "cs-1" || got[2] != "Ok" || len(rev.calls) != 2 {
+		t.Fatalf("%v, calls %d", got, len(rev.calls))
+	}
+	if !strings.Contains(rev.calls[1], "Bandit: cs-9") {
+		t.Fatalf("second batch lacks the first one as context: %s", rev.calls[1])
+	}
+}

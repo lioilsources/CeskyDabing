@@ -29,7 +29,8 @@ type HTTPLLM struct {
 	BaseURL string // e.g. http://host:8080/v1
 	Model   string
 	APIKey  string
-	// Think lets Qwen3 style models reason first: slower, better for a review.
+	// Think lets Qwen3 style models reason first: slower, better for assigning
+	// speakers. The gateway cuts a call off after 5 minutes regardless.
 	Think bool
 	HTTP  *http.Client
 }

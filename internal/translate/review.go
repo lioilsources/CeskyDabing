@@ -17,7 +17,7 @@ U každé repliky zkontroluj:
 - tykání a vykání mezi postavami se v průběhu scény nemění;
 - jména a výrazy z glosáře přesně podle glosáře;
 - délka: cs nesmí mít víc znaků než max_znaku; delší repliku zkrať, ale zachovej smysl.
-Dobré repliky neměň. Odpověz jen JSON objektem s opravenými replikami, beze změn vrať prázdný seznam: {"lines":[{"id":<id>,"cs":"<opravený překlad>"}]}`
+Dobré repliky neměň. Když si opravou nejsi jistý, nech původní překlad; nevymýšlej slova ani tvary. Odpověz jen JSON objektem s opravenými replikami, beze změn vrať prázdný seznam: {"lines":[{"id":<id>,"cs":"<opravený překlad>"}]}`
 
 type reviewLine struct {
 	ID        int    `json:"id"`
@@ -28,14 +28,37 @@ type reviewLine struct {
 	MaxChars  int    `json:"max_znaku"`
 }
 
-// review lets the reviewer model correct a translated scene in place.
+// ReviewBatch keeps one review call short; smaller batches also get more
+// careful corrections.
+const ReviewBatch = 10
+
+// review lets the reviewer model correct a translated scene in place, in
+// batches of ReviewBatch lines; the lines before a batch are its context.
 func (t *Translator) review(ctx context.Context, scene []Line, prev []string, got map[int]string) error {
+	ctxLines := append([]string(nil), prev...)
+	for len(scene) > 0 {
+		n := min(ReviewBatch, len(scene))
+		if err := t.reviewBatch(ctx, scene[:n], ctxLines, got); err != nil {
+			return err
+		}
+		for _, l := range scene[:n] {
+			ctxLines = append(ctxLines, fmt.Sprintf("%s: %s", l.Character, got[l.ID]))
+		}
+		if len(ctxLines) > ContextLines {
+			ctxLines = ctxLines[len(ctxLines)-ContextLines:]
+		}
+		scene = scene[n:]
+	}
+	return nil
+}
+
+func (t *Translator) reviewBatch(ctx context.Context, scene []Line, prev []string, got map[int]string) error {
 	in := make([]reviewLine, len(scene))
-	ids := map[int]bool{}
+	maxChars := map[int]int{}
 	for i, l := range scene {
 		in[i] = reviewLine{ID: l.ID, Character: l.Character, EN: l.EN, CS: got[l.ID],
 			Chars: utf8.RuneCountInString(got[l.ID]), MaxChars: l.MaxChars}
-		ids[l.ID] = true
+		maxChars[l.ID] = l.MaxChars
 	}
 	task, _ := json.MarshalIndent(in, "", " ")
 	var ans struct {
@@ -55,9 +78,13 @@ func (t *Translator) review(ctx context.Context, scene []Line, prev []string, go
 		return fmt.Errorf("kontrola překladu: %w", err)
 	}
 	for _, l := range *ans.Lines {
-		if cs := strings.TrimSpace(l.CS); ids[l.ID] && cs != "" {
-			got[l.ID] = cs
+		limit, ok := maxChars[l.ID]
+		cs := strings.TrimSpace(l.CS)
+		// A correction must not push a line over its limit, or further over it.
+		if !ok || cs == "" || utf8.RuneCountInString(cs) > max(limit, utf8.RuneCountInString(got[l.ID])) {
+			continue
 		}
+		got[l.ID] = cs
 	}
 	return nil
 }
