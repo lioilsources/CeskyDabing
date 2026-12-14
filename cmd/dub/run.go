@@ -132,8 +132,8 @@ func (a *app) runner(st *store.Store, so stepOptions) (*pipeline.Runner, error) 
 		thinking.Think = true
 		steps["songs"] = pipeline.Songs{Store: st, LLM: llm, Log: a.log}
 		steps["assign"] = pipeline.Assign{Store: st, Root: a.cfg.Root, LLM: thinking, Log: a.log}
-		// The review runs without reasoning: with it a 25-line scene takes over
-		// the gateway's 5 minute limit.
+		// The review runs without reasoning: with it even a 10-line batch takes
+		// longer than the gateway's 5 minute request limit.
 		steps["translate"] = pipeline.Translate{Store: st, Root: a.cfg.Root, LLM: llm, Reviewer: llm}
 	}
 	if t := a.cfg.TTS; t.URL == "" {
