@@ -141,7 +141,7 @@ func (a *app) runner(st *store.Store, so stepOptions) (*pipeline.Runner, error) 
 		steps["fit"] = steps["synthesize"]
 	} else {
 		synth := pipeline.Synthesize{
-			Store: st, Root: a.cfg.Root, FF: ff, Parallel: t.Parallel, Log: a.log,
+			Store: st, Root: a.cfg.Root, FF: ff, Parallel: t.Parallel, Rights: t.VoiceRights, Log: a.log,
 			TTS: tts.NewAiStack(t.URL, t.APIKey, t.VoiceRights, t.VoiceSource, t.Timeout),
 		}
 		steps["synthesize"] = synth

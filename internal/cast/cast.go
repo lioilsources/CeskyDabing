@@ -24,7 +24,10 @@ const Threshold = 0.75
 const UnknownPrefix = "UNKNOWN_"
 
 type Cast struct {
-	Characters []*Character `yaml:"characters"`
+	// DefaultVoice is the recorded voice of strategy B characters without their
+	// own; new characters then start with strategy B.
+	DefaultVoice string       `yaml:"default_voice,omitempty"`
+	Characters   []*Character `yaml:"characters"`
 }
 
 type Character struct {
@@ -133,6 +136,9 @@ func (c *Cast) Identify(episode string, speakers []Speaker) []Assignment {
 		a := Assignment{Speaker: sp.ID, Score: score}
 		if best == nil || score < Threshold {
 			best = &Character{Name: c.nextUnknown(), Strategy: "A"}
+			if c.DefaultVoice != "" {
+				best.Strategy = "B"
+			}
 			c.Characters = append(c.Characters, best)
 			a.New, a.Score = true, 0
 		}
